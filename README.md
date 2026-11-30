@@ -28,18 +28,49 @@
 
 Вивід кроку 1.1:
 
-```text
-
+```
+root@cs-202-20:/lab/work# sysctl net.ipv4.ip_local_port_range 
+net.ipv4.ip_local_port_range = 32768    60999
+root@cs-202-20:/lab/work# curl -s --limit-rate 200k -o /dev/null http://srv.cs-202-20.lab/big.bin &
+[3] 73
+[1]   Done                    curl -s --limit-rate 200k -o /dev/null http://$SRV/big.bin
+[2]   Done                    curl -s --limit-rate 200k -o /dev/null http://$SRV/big.bin
+root@cs-202-20:/lab/work# curl -s --limit-rate 200k -o /dev/null http://srv.cs-202-20.lab/big.bin &
+[4] 75
+root@cs-202-20:/lab/work# sleep 1; ss -tn dst 10.53.0.80; kill %1 %2
+State            Recv-Q            Send-Q                       Local Address:Port                          Peer Address:Port            Process            
+ESTAB            177704            0                                10.53.1.1:44944                           10.53.0.80:80                                 
+ESTAB            131456            0                                10.53.1.1:47134                           10.53.0.80:80                                 
+bash: kill: %1: no such job
+bash: kill: %2: no such job
 ```
 
 | З'єднання | Адреса клієнта | Порт клієнта | Адреса сервера | Порт сервера |
 |---|---|---|---|---|
-| 1 | | | | |
-| 2 | | | | |
+| 1 | 10.53.1.1 | 44944 | 10.53.0.80 | 	80 |
+| 2 | 10.53.1.1 | 47134 | 10.53.0.80 | 	80 |
 
 Вивід кроку 1.2:
 
-```text
+```
+root@cs-202-20:/lab/work# cd /lab/work
+timeout 5 tcpdump -ni eth0 -S -ttt 'host 10.53.0.80 and tcp port 80' > t1.txt 2>/dev/null &
+sleep 1
+curl -s -o /dev/null -w 'connect=%{time_connect} starttransfer=%{time_starttransfer} total=%{time_total}\n' http://10.53.0.80/small.txt
+wait; sed -E 's/, options \[[^]]*\]//' t1.txt
+[1] 79
+connect=0.020207 starttransfer=0.040660 total=0.040740
+[1]+  Exit 124                timeout 5 tcpdump -ni eth0 -S -ttt 'host 10.53.0.80 and tcp port 80' > t1.txt 2> /dev/null
+ 00:00:00.000000 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [S], seq 548392069, win 64240, length 0
+ 00:00:00.000066 IP 10.53.0.80.80 > 10.53.1.1.50588: Flags [S.], seq 2978439145, ack 548392070, win 65160, length 0
+ 00:00:00.020059 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [.], ack 2978439146, win 502, length 0
+ 00:00:00.000083 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [P.], seq 548392070:548392152, ack 2978439146, win 502, length 82: HTTP: GET /small.txt HTTP/1.1
+ 00:00:00.000027 IP 10.53.0.80.80 > 10.53.1.1.50588: Flags [.], ack 548392152, win 509, length 0
+ 00:00:00.000285 IP 10.53.0.80.80 > 10.53.1.1.50588: Flags [P.], seq 2978439146:2978439410, ack 548392152, win 509, length 264: HTTP: HTTP/1.1 200 OK
+ 00:00:00.020043 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [.], ack 2978439410, win 501, length 0
+ 00:00:00.000352 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [F.], seq 548392152, ack 2978439410, win 501, length 0
+ 00:00:00.000120 IP 10.53.0.80.80 > 10.53.1.1.50588: Flags [F.], seq 2978439410, ack 548392153, win 509, length 0
+ 00:00:00.020021 IP 10.53.1.1.50588 > 10.53.0.80.80: Flags [.], ack 2978439411, win 501, length 0
 
 ```
 
@@ -47,7 +78,16 @@
 
 | № | Напрям | Прапорці | `seq` (відносний) | `ack` (відносний) | `length` |
 |---|---|---|---|---|---|
-| 1 | | | | | |
+| 1 | Клієнт - Сервер | SYN | 0 | - | 0 |
+| 2 | Сервер - Клієнт | SYN, ACK | 0 | 1 | 0 |
+| 3 | Клієнт - Сервер | ACK | 1 | 1 | 0 |
+| 4 | Клієнт - Сервер | PSH, ACK | 1 | 1 | 82 |
+| 5 | Сервер - Клієнт | ACK | 1 | 83 | 0 |
+| 6 | Сервер - Клієнт | PSH, ACK | 1 | 83 | 264 |
+| 7 | Клієнт - Сервер | ACK | 83 | 265 | 0 |
+| 8 | Клієнт - Сервер | FIN, ACK | 83 | 265 | 0 |
+| 9 | Сервер - Клієнт | FIN, ACK | 265 | 84 | 0 |
+| 10 | Клієнт - Сервер | ACK | 84 | 265 | 0 |
 
 | Показник | Значення |
 |---|---|
