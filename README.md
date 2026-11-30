@@ -325,13 +325,76 @@ done
 Вивід кроків 4.1 і 4.2:
 
 ```
+root@cs-202-20:/lab/work# cd /lab/work
+timeout 4 tcpdump -ni eth0 -S 'host 10.53.0.80 and tcp port 9000 and tcp[tcpflags] & tcp-push != 0' > t4.txt 2>/dev/null &
+sleep 1; msg-client tcp; wait
+sed -E 's/, options \[[^]]*\]//' t4.txt
+[1] 68
+connected from port 50918; waiting 0.5 s before reading
+recv #1: 36 bytes: 1:ECHO;2:ALFA;3:TANGO;4:KILO;5:GOLF;
+connection closed by server; recv() calls with data: 1
+[1]+  Exit 124                timeout 4 tcpdump -ni eth0 -S 'host 10.53.0.80 and tcp port 9000 and tcp[tcpflags] & tcp-push != 0' > t4.txt 2> /dev/null
+23:10:34.044884 IP 10.53.0.80.9000 > 10.53.1.1.50918: Flags [P.], seq 520834713:520834720, ack 494045927, win 510, length 7
+23:10:34.065138 IP 10.53.0.80.9000 > 10.53.1.1.50918: Flags [P.], seq 520834720:520834727, ack 494045927, win 510, length 7
+23:10:34.085333 IP 10.53.0.80.9000 > 10.53.1.1.50918: Flags [P.], seq 520834727:520834735, ack 494045927, win 510, length 8
+23:10:34.105537 IP 10.53.0.80.9000 > 10.53.1.1.50918: Flags [P.], seq 520834735:520834742, ack 494045927, win 510, length 7
+23:10:34.125724 IP 10.53.0.80.9000 > 10.53.1.1.50918: Flags [P.], seq 520834742:520834749, ack 494045927, win 510, length 7
 
+root@cs-202-20:/lab/work# timeout 4 tcpdump -ni eth0 'host 10.53.0.80 and udp port 9000' > t4u.txt 2>/dev/null &
+sleep 1; msg-client udp; wait
+cat t4u.txt
+[1] 73
+sent 1 datagram from port 43880; waiting 0.5 s before reading
+recvfrom #1: 7 bytes: 1:ECHO;
+recvfrom #2: 7 bytes: 2:ALFA;
+recvfrom #3: 8 bytes: 3:TANGO;
+recvfrom #4: 7 bytes: 4:KILO;
+recvfrom #5: 7 bytes: 5:GOLF;
+no more datagrams for 2 s; recvfrom() calls with data: 5
+[1]+  Exit 124                timeout 4 tcpdump -ni eth0 'host 10.53.0.80 and udp port 9000' > t4u.txt 2> /dev/null
+23:10:43.876499 IP 10.53.1.1.43880 > 10.53.0.80.9000: UDP, length 5
+23:10:43.876750 IP 10.53.0.80.9000 > 10.53.1.1.43880: UDP, length 7
+23:10:43.876770 IP 10.53.0.80.9000 > 10.53.1.1.43880: UDP, length 7
+23:10:43.876780 IP 10.53.0.80.9000 > 10.53.1.1.43880: UDP, length 8
+23:10:43.876789 IP 10.53.0.80.9000 > 10.53.1.1.43880: UDP, length 7
+23:10:43.876798 IP 10.53.0.80.9000 > 10.53.1.1.43880: UDP, length 7
 ```
 
 Вивід кроків 4.3 і 4.4:
 
 ```
-
+root@cs-202-20:/lab/work# timeout 5 tcpdump -ni eth0 '(dst host 10.53.0.53 and dst port 53) or (src host 10.53.0.53 and src port 53)' > t4d.txt 2>/dev/null &
+sleep 1; dig +short $SRV; dig +short +tcp $SRV; wait
+echo "TCP: $(grep -c Flags t4d.txt)  UDP: $(grep -v Flags t4d.txt | grep -c IP)"
+[1] 78
+10.53.0.80
+10.53.0.80
+[1]+  Exit 124                timeout 5 tcpdump -ni eth0 '(dst host 10.53.0.53 and dst port 53) or (src host 10.53.0.53 and src port 53)' > t4d.txt 2> /dev/null
+TCP: 10  UDP: 2
+root@cs-202-20:/lab/work# timeout 8 tcpdump -ni eth0 -ttt 'host 10.53.0.80 and (udp portrange 5398-5399 or icmp)' > t4i.txt 2>/dev/null &
+sleep 1
+dig @10.53.0.80 -p 5399 +tries=3 +time=1 $SRV | grep -E '^;; (comm|no )'
+dig @10.53.0.80 -p 5398 +tries=3 +time=1 $SRV | grep -E '^;; (comm|no )'
+wait; cat t4i.txt
+[1] 91
+;; communications error to 10.53.0.80#5399: connection refused
+;; communications error to 10.53.0.80#5399: connection refused
+;; communications error to 10.53.0.80#5399: connection refused
+;; no servers could be reached
+;; communications error to 10.53.0.80#5398: timed out
+;; communications error to 10.53.0.80#5398: timed out
+;; communications error to 10.53.0.80#5398: timed out
+;; no servers could be reached
+[1]+  Exit 124                timeout 8 tcpdump -ni eth0 -ttt 'host 10.53.0.80 and (udp portrange 5398-5399 or icmp)' > t4i.txt 2> /dev/null
+ 00:00:00.000000 IP 10.53.1.1.52334 > 10.53.0.80.5399: UDP, length 58
+ 00:00:00.000050 IP 10.53.0.80 > 10.53.1.1: ICMP 10.53.0.80 udp port 5399 unreachable, length 94
+ 00:00:00.020124 IP 10.53.1.1.39612 > 10.53.0.80.5399: UDP, length 58
+ 00:00:00.000029 IP 10.53.0.80 > 10.53.1.1: ICMP 10.53.0.80 udp port 5399 unreachable, length 94
+ 00:00:00.020071 IP 10.53.1.1.45064 > 10.53.0.80.5399: UDP, length 58
+ 00:00:00.000059 IP 10.53.0.80 > 10.53.1.1: ICMP 10.53.0.80 udp port 5399 unreachable, length 94
+ 00:00:00.029226 IP 10.53.1.1.46044 > 10.53.0.80.5398: UDP, length 58
+ 00:00:01.000307 IP 10.53.1.1.59024 > 10.53.0.80.5398: UDP, length 58
+ 00:00:01.000815 IP 10.53.1.1.35339 > 10.53.0.80.5398: UDP, length 58
 ```
 
 | Показник | TCP | UDP |
