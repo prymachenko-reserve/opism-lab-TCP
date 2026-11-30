@@ -1,12 +1,3 @@
-
-
-
-
-
-
-
-
-
 # Лабораторна робота 3. Транспортний рівень
 
 | Поле | Значення |
@@ -100,10 +91,10 @@ connect=0.020207 starttransfer=0.040660 total=0.040740
 
 | Показник | Значення |
 |---|---|
-| RTT за значенням `connect`, мс | |
-| Інтервал між рядками 1 і 2 дампу, мс | |
-| `starttransfer`, мс, і скільки це RTT | |
-| Хто першим надіслав FIN | |
+| RTT за значенням `connect`, мс | 20,207 |
+| Інтервал між рядками 1 і 2 дампу, мс | 0,066 |
+| `starttransfer`, мс, і скільки це RTT | 40,660 мс = 2,01 RTT |
+| Хто першим надіслав FIN | Клієнт (10.53.1.1) |
 
 1. Чому `ack` у другому сегменті більший за `seq` першого сегмента на 1, хоча перший сегмент не містить даних?
 
@@ -419,12 +410,35 @@ wait; cat t4i.txt
 
 ## Завдання 5. Вікно і RTT
 
-**Прогноз** (записати до вимірювання). RTT із завдання 1: ___ мс. Найбільша швидкість для вікна `<W>`: ___ Мбіт/с. Розрахунок:
+**Прогноз** (записати до вимірювання). RTT із завдання 1: 20,207 мс. Найбільша швидкість для вікна 131072 байти: 51,88 Мбіт/с.
 
 Вивід кроків 5.2 і 5.3:
 
 ```
+root@cs-202-20:/lab/work# cd /lab/work                                                                                                   
+iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 8 -w 131072 > t5w.txt 2>&1 &
+sleep 4; tcp-info $IPERF_PORT; wait
+tail -4 t5w.txt
+[1] 103
+10.53.1.1:57612 -> 10.53.0.80:5201 cubic  rtt:20.067/0.028 cwnd:288 bytes_acked:31916498 rwnd_limited:3559ms(92.2%) sndbuf_limited:180ms(4.7%) snd_wnd:194804
+10.53.1.1:57598 -> 10.53.0.80:5201 cubic  rtt:20.088/5.68 cwnd:10 bytes_acked:202 snd_wnd:65024
+[1]+  Done                    iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 8 -w 131072 > t5w.txt 2>&1
+[  5]   0.00-8.00   sec  63.4 MBytes  66.4 Mbits/sec    0             sender
+[  5]   0.00-8.02   sec  63.4 MBytes  66.3 Mbits/sec                  receiver
 
+iperf Done.
+root@cs-202-20:/lab/work# cd /lab/work
+iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 8 -w 262144 > t5w.txt 2>&1 &
+sleep 4; tcp-info $IPERF_PORT; wait
+tail -4 t5w.txt
+[1] 120
+10.53.1.1:37398 -> 10.53.0.80:5201 cubic  rtt:20.078/5.688 cwnd:10 bytes_acked:202 snd_wnd:65024
+10.53.1.1:37414 -> 10.53.0.80:5201 cubic  rtt:20.086/0.043 cwnd:622 bytes_acked:62027126 rwnd_limited:3348ms(86.7%) sndbuf_limited:375ms(9.7%) snd_wnd:222192
+[1]+  Done                    iperf3 -c $SRV -p $IPERF_PORT -C cubic -t 8 -w 262144 > t5w.txt 2>&1
+[  5]   0.00-8.00   sec   125 MBytes   131 Mbits/sec    0             sender
+[  5]   0.00-8.02   sec   125 MBytes   131 Mbits/sec                  receiver
+
+iperf Done.
 ```
 
 <!-- snd_wnd і rtt брати з рядка з'єднання з даними. -->
@@ -447,22 +461,76 @@ wait; cat t4i.txt
 
 Вивід кроку 6.1:
 
-```text
+```
+root@cs-202-20:/lab/work# cd /lab/work
+tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+iperf3 -c $SRV -p 5201 -C cubic -t 10 > t6a.txt 2>&1
+tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+cat t6a.txt
+ Sent 2177409449 bytes 1442388 pkt (dropped 0, overlimits 0 requeues 0) 
+ Sent 4155833427 bytes 2749502 pkt (dropped 0, overlimits 0 requeues 0) 
+Connecting to host srv.cs-202-20.lab, port 5201
+[  5] local 10.53.1.1 port 41820 connected to 10.53.0.80 port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec   152 MBytes  1.27 Gbits/sec    0   8.71 MBytes       
+[  5]   1.00-2.00   sec   181 MBytes  1.52 Gbits/sec    0   8.71 MBytes       
+[  5]   2.00-3.00   sec   183 MBytes  1.53 Gbits/sec    0   8.71 MBytes       
+[  5]   3.00-4.00   sec   186 MBytes  1.56 Gbits/sec    0   8.71 MBytes       
+[  5]   4.00-5.00   sec   185 MBytes  1.55 Gbits/sec    0   8.71 MBytes       
+[  5]   5.00-6.00   sec   187 MBytes  1.57 Gbits/sec    0   8.71 MBytes       
+[  5]   6.00-7.00   sec   188 MBytes  1.58 Gbits/sec    0   8.71 MBytes       
+[  5]   7.00-8.00   sec   188 MBytes  1.58 Gbits/sec    0   8.71 MBytes       
+[  5]   8.00-9.00   sec   174 MBytes  1.46 Gbits/sec    0   8.71 MBytes       
+[  5]   9.00-10.00  sec   180 MBytes  1.51 Gbits/sec    0   8.71 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  1.76 GBytes  1.51 Gbits/sec    0             sender
+[  5]   0.00-10.02  sec  1.76 GBytes  1.51 Gbits/sec                  receiver
 
+iperf Done.
 ```
 
 Вивід кроку 6.2:
 
-```text
+```
+root@cs-202-20:/lab/work# lab-loss <L>
+tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+iperf3 -c $SRV -p 5201 -C cubic -t 10 > t6b.txt 2>&1
+tc -s qdisc show dev eth0 | grep -E 'Sent|dropped'
+cat t6b.txt
+lab-loss 0
+bash: syntax error near unexpected token `newline'
+ Sent 4155844426 bytes 2749653 pkt (dropped 0, overlimits 0 requeues 0) 
+ Sent 6154825343 bytes 4070334 pkt (dropped 0, overlimits 0 requeues 0) 
+Connecting to host srv.cs-202-20.lab, port 5201
+[  5] local 10.53.1.1 port 50624 connected to 10.53.0.80 port 5201
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec   159 MBytes  1.34 Gbits/sec    0   8.02 MBytes       
+[  5]   1.00-2.00   sec   184 MBytes  1.55 Gbits/sec    0   8.02 MBytes       
+[  5]   2.00-3.00   sec   182 MBytes  1.53 Gbits/sec    0   8.02 MBytes       
+[  5]   3.00-4.00   sec   183 MBytes  1.54 Gbits/sec    0   8.02 MBytes       
+[  5]   4.00-5.00   sec   182 MBytes  1.53 Gbits/sec    0   8.02 MBytes       
+[  5]   5.00-6.00   sec   187 MBytes  1.57 Gbits/sec    0   8.02 MBytes       
+[  5]   6.00-7.00   sec   186 MBytes  1.56 Gbits/sec    0   8.02 MBytes       
+[  5]   7.00-8.00   sec   189 MBytes  1.59 Gbits/sec    0   8.02 MBytes       
+[  5]   8.00-9.00   sec   185 MBytes  1.55 Gbits/sec    0   8.02 MBytes       
+[  5]   9.00-10.00  sec   182 MBytes  1.53 Gbits/sec    0   8.02 MBytes       
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-10.00  sec  1.78 GBytes  1.53 Gbits/sec    0             sender
+[  5]   0.00-10.02  sec  1.78 GBytes  1.53 Gbits/sec                  receiver
 
+iperf Done.
+qdisc netem 8001: root refcnt 3 limit 1000 
+ Sent 6154825343 bytes 4070334 pkt (dropped 0, overlimits 0 requeues 0)
 ```
 
 | Показник | 6.1 (без втрат) | 6.2 (втрати `<L>`) |
 |---|---|---|
-| Швидкість, Мбіт/с | | |
-| `Retr` за весь час | | |
-| Приріст `dropped` у `tc -s qdisc` | | |
-| Найменше і найбільше `Cwnd` за секундами | | |
+| Швидкість, Мбіт/с |  |  |
+| `Retr` за весь час |  |  |
+| Приріст `dropped` у `tc -s qdisc` |  |  |
+| Найменше і найбільше `Cwnd` за секундами |  |  |
 
 Розрахунок за формулою Матіса для вашого RTT і `<L>`:
 
