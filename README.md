@@ -106,29 +106,85 @@ connect=0.020207 starttransfer=0.040660 total=0.040740
 
 Вивід кроків 2.1 і 2.2:
 
-```text
+```
+oot@cs-202-20:/lab/work# for i in $(seq 20); do curl -s -o /dev/null http://$SRV/; done
+ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+for i in $(seq 20); do curl -s -o /dev/null http://$SRV:8080/; done
+ss -tan state time-wait '( dport = :8080 )' | tail -n +2 | wc -l
+19
+0
+root@cs-202-20:/lab/work# timeout 4 tcpdump -ni eth0 -S 'host 10.53.0.80 and tcp[tcpflags] & (tcp-fin|tcp-rst) != 0' > t2.txt 2>/dev/null &
+sleep 1; curl -s -o /dev/null http://$SRV/; curl -s -o /dev/null http://$SRV:8080/; wait
+sed -E 's/, options \[[^]]*\]//' t2.txt
+curl -sv http://$SRV:8080/ 2>&1 | grep -E '^< |Closing|left intact'
+[1] 172
+[1]+  Exit 124                timeout 4 tcpdump -ni eth0 -S 'host 10.53.0.80 and tcp[tcpflags] & (tcp-fin|tcp-rst) != 0' > t2.txt 2> /dev/null
+15:02:22.115145 IP 10.53.1.1.49208 > 10.53.0.80.80: Flags [F.], seq 3860682518, ack 3676508499, win 501, length 0
+15:02:22.115205 IP 10.53.0.80.80 > 10.53.1.1.49208: Flags [F.], seq 3676508499, ack 3860682519, win 509, length 0
+15:02:22.163187 IP 10.53.0.80.8080 > 10.53.1.1.43206: Flags [F.], seq 3874451325, ack 1791518413, win 509, length 0
+15:02:22.183256 IP 10.53.1.1.43206 > 10.53.0.80.8080: Flags [F.], seq 1791518413, ack 3874451326, win 502, length 0
 
+< HTTP/1.0 200 OK
+< Content-Type: text/plain
+< 
+* Closing connection
+root@cs-202-20:/lab/work# ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l 
+U=http://$SRV/
+curl -s -w '%{num_connects} ' $(for i in $(seq 20); do echo "-o /dev/null $U"; done); echo
+ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+1
+1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 
+1
+root@cs-202-20:/lab/work# for i in 1 2 3 4 5 6; do
+  curl -sS -o /dev/null --local-port 40100-40104 -w "local port %{local_port}\n" http://$SRV/ 2>&1
+done
+ss -tano state time-wait '( sport >= :40100 and sport <= :40104 )'
+local port 40100
+local port 40101
+local port 40102
+local port 40103
+local port 40104
+curl: (45) bind failed with errno 98: Address already in use
+local port 0
+Recv-Q            Send-Q                       Local Address:Port                         Peer Address:Port            Process                              
+0                 0                                10.53.1.1:40104                          10.53.0.80:80               timer:(timewait,59sec,0)            
+0                 0                                10.53.1.1:40102                          10.53.0.80:80               timer:(timewait,59sec,0)            
+0                 0                                10.53.1.1:40101                          10.53.0.80:80               timer:(timewait,59sec,0)            
+0                 0                                10.53.1.1:40103                          10.53.0.80:80               timer:(timewait,59sec,0)            
+0                 0                                10.53.1.1:40100                          10.53.0.80:80               timer:(timewait,59sec,0)            
+root@cs-202-20:/lab/work# sleep 70
+curl -sS -o /dev/null --local-port 40100-40104 -w "local port %{local_port}\n" http://$SRV/
+local port 40100
 ```
 
 Вивід кроків 2.3–2.5:
 
-```text
+```
+root@cs-202-20:/lab/work# ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+U=http://$SRV/
+curl -s -H 'Connection: close'  \
+-w '%{num_connects} '  \
+$(for i in $(seq 20); do echo "-o /dev/null $U"; done); echo
+ss -tan state time-wait '( dport = :80 )' | tail -n +2 | wc -l
+0
+1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 
+0
 
 ```
 
 | Показник | Порт 80 | Порт 8080 |
 |---|---|---|
-| Кількість `TIME_WAIT` на вашому вузлі після 20 запитів | | |
-| Хто першим надіслав FIN | | |
-| Як клієнт визначає кінець відповіді | | |
+| Кількість `TIME_WAIT` на вашому вузлі після 20 запитів |  |  |
+| Хто першим надіслав FIN |  |  |
+| Як клієнт визначає кінець відповіді |  |  |
 
 | Показник | Значення |
 |---|---|
-| `num_connects` для 20 запитів однією командою (крок 2.3) | |
-| Приріст `TIME_WAIT` у кроці 2.3 | |
-| Помилка шостого запиту в кроці 2.4 | |
-| Значення таймера `timewait` у кроці 2.4 | |
-| Результат кроку 2.5 | |
+| `num_connects` для 20 запитів однією командою (крок 2.3) |  |
+| Приріст `TIME_WAIT` у кроці 2.3 |  |
+| Помилка шостого запиту в кроці 2.4 |  |
+| Значення таймера `timewait` у кроці 2.4 |  |
+| Результат кроку 2.5 |  |
 
 1. Чому після запитів до порту 8080 на вашому вузлі немає з'єднань у стані `TIME_WAIT`? На якому вузлі вони є?
 
